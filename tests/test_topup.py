@@ -72,6 +72,29 @@ class TopupTests(TestCase):
         self.assertEqual(history_resp.status_code, 200)
         self.assertContains(history_resp, raw_code)
         self.assertContains(history_resp, raw_serial)
+        self.assertContains(history_resp, "Ghi chú")
+        self.assertContains(history_resp, "Chờ xử lý")
+
+    def test_history_separate_status_and_note_display(self):
+        from topup.models import encrypt_card_code
+
+        self.client.force_login(self.user)
+        CardTopup.objects.create(
+            user=self.user,
+            telco="VIETTEL",
+            declared_amount=50000,
+            serial="SERI111222",
+            encrypted_code=encrypt_card_code("123456789012345"),
+            masked_code="****2345",
+            status=CardTopup.Status.FAILED,
+            provider_message="Theo dõi trạng thái thẻ tại lịch sử gạch thẻ. Trong trường hợp kiểm tra k thấy thì là do thẻ bạn gửi đã có người gửi vô web trước nên bên bạn không hiển thị lịch sử",
+        )
+        resp = self.client.get(reverse("topup:history"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Trạng thái")
+        self.assertContains(resp, "Ghi chú")
+        self.assertContains(resp, "Thất bại")
+        self.assertContains(resp, "Theo dõi trạng thái thẻ tại lịch sử gạch thẻ")
 
     def test_card_submit_provider_error_marks_failed_and_no_credit(self):
         self.client.force_login(self.user)

@@ -210,6 +210,8 @@ class ManageAndCoreTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, pin_code)
         self.assertContains(resp, "SERI123456789")
+        self.assertContains(resp, "Ghi chú")
+        self.assertContains(resp, "Trạng thái")
 
     def test_staff_cancel_rental(self):
         wallet_apply(self.normal_user, 50000, Transaction.Type.TOPUP_MANUAL, note="Seed")

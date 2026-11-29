@@ -33,14 +33,15 @@
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
                     <tr>
-                        <th class="px-4 py-3">ID</th>
-                        <th class="px-4 py-3">Người dùng</th>
-                        <th class="px-4 py-3">Nhà mạng</th>
-                        <th class="px-4 py-3">Seri / Mã</th>
-                        <th class="px-4 py-3 text-right">Khai báo / Thực nhận</th>
-                        <th class="px-4 py-3">Trạng thái</th>
-                        <th class="px-4 py-3">Thời gian</th>
-                        <th class="px-4 py-3 text-right">Thao tác</th>
+                        <th class="px-4 py-3 whitespace-nowrap">ID</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Người dùng</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Nhà mạng</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Seri / Mã</th>
+                        <th class="px-4 py-3 text-right whitespace-nowrap">Khai báo / Thực nhận</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Trạng thái</th>
+                        <th class="px-4 py-3 min-w-[200px]">Ghi chú</th>
+                        <th class="px-4 py-3 whitespace-nowrap">Thời gian</th>
+                        <th class="px-4 py-3 text-right whitespace-nowrap">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -81,16 +82,40 @@
                                     <div class="text-xs text-emerald-700">Cộng: {{ card.credited_amount|vnd }}</div>
                                 {% endif %}
                             </td>
-                            <td class="px-4 py-3">
-                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold
-                                    {% if card.status == 'SUCCESS' %}bg-emerald-100 text-emerald-700
-                                    {% elif card.status == 'PENDING' %}bg-amber-100 text-amber-800
-                                    {% elif card.status == 'WRONG_AMOUNT' %}bg-sky-100 text-sky-700
-                                    {% else %}bg-rose-100 text-rose-700{% endif %}">
-                                    {{ card.status }}
-                                </span>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                {% if card.status == 'SUCCESS' %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                        Thành công
+                                    </span>
+                                {% elif card.status == 'PENDING' %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-semibold text-sky-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-sky-500 animate-pulse"></span>
+                                        Đang xử lý
+                                    </span>
+                                {% elif card.status == 'WRONG_AMOUNT' %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                                        Sai mệnh giá
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
+                                        Thất bại
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-xs leading-relaxed min-w-[200px] max-w-xs sm:max-w-sm break-words">
                                 {% if card.provider_message %}
-                                    <div class="text-xs text-slate-500 mt-0.5">{{ card.provider_message }}</div>
+                                    <span class="{% if card.status == 'FAILED' %}text-rose-700 font-medium{% elif card.status == 'SUCCESS' %}text-emerald-700{% else %}text-slate-700{% endif %}">
+                                        {{ card.provider_message }}
+                                    </span>
+                                {% elif card.status == 'SUCCESS' %}
+                                    <span class="text-slate-400">Nạp thành công</span>
+                                {% elif card.status == 'PENDING' %}
+                                    <span class="text-slate-400">Đang chờ gạch thẻ</span>
+                                {% else %}
+                                    <span class="text-slate-400">-</span>
                                 {% endif %}
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ card.created_at|date:"d/m/Y H:i" }}</td>

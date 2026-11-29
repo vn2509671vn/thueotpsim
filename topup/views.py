@@ -147,6 +147,10 @@ def card_topup_view(request):
                     msg = (updated.provider_message if updated else "") or "Thẻ không hợp lệ hoặc đã được sử dụng."
                     messages.error(request, f"Nạp thẻ thất bại: {msg}")
             else:
+                if result.get("message") or result.get("raw"):
+                    topup.provider_message = result.get("message") or ""
+                    topup.provider_response = result.get("raw") or {}
+                    topup.save(update_fields=["provider_message", "provider_response", "updated_at"])
                 messages.info(
                     request,
                     "Thẻ đã được gửi và đang chờ xử lý. Hệ thống sẽ tự động cộng tiền sau khi xác nhận.",

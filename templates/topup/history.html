@@ -4,7 +4,7 @@
 {% block title %}Lịch sử nạp thẻ - T-Roblox Group{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto">
+<div class="max-w-6xl mx-auto">
     <!-- Topup Sub-nav -->
     <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div class="flex flex-wrap gap-2">
@@ -43,14 +43,15 @@
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
                         <tr>
-                            <th class="px-4 py-3">Thời gian</th>
-                            <th class="px-4 py-3">Nhà mạng</th>
-                            <th class="px-4 py-3">Mã thẻ / Seri</th>
-                            <th class="px-4 py-3 text-right">Mệnh giá gửi</th>
-                            <th class="px-4 py-3 text-right">Mệnh giá thực</th>
-                            <th class="px-4 py-3 text-right">Chiết khấu / Phí</th>
-                            <th class="px-4 py-3 text-right">Thực nhận</th>
-                            <th class="px-4 py-3">Trạng thái</th>
+                            <th class="px-4 py-3 whitespace-nowrap">Thời gian</th>
+                            <th class="px-4 py-3 whitespace-nowrap">Nhà mạng</th>
+                            <th class="px-4 py-3 whitespace-nowrap">Mã thẻ / Seri</th>
+                            <th class="px-4 py-3 text-right whitespace-nowrap">Mệnh giá gửi</th>
+                            <th class="px-4 py-3 text-right whitespace-nowrap">Mệnh giá thực</th>
+                            <th class="px-4 py-3 text-right whitespace-nowrap">Chiết khấu / Phí</th>
+                            <th class="px-4 py-3 text-right whitespace-nowrap">Thực nhận</th>
+                            <th class="px-4 py-3 whitespace-nowrap">Trạng thái</th>
+                            <th class="px-4 py-3 min-w-[200px]">Ghi chú</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -109,26 +110,38 @@
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap">
                                     {% if item.status == "SUCCESS" %}
-                                        <span class="inline-flex rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                                             Thành công
                                         </span>
                                     {% elif item.status == "WRONG_AMOUNT" %}
-                                        <span class="inline-flex rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
                                             Sai mệnh giá
                                         </span>
                                     {% elif item.status == "PENDING" %}
-                                        <span class="inline-flex rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-semibold text-sky-700">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-sky-500 animate-pulse"></span>
                                             Đang xử lý
                                         </span>
                                     {% else %}
-                                        <span class="inline-flex rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
                                             Thất bại
                                         </span>
                                     {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-xs leading-relaxed min-w-[200px] max-w-xs sm:max-w-sm break-words">
                                     {% if item.provider_message %}
-                                        <div class="mt-1 text-xs text-slate-500 max-w-xs truncate" title="{{ item.provider_message }}">
+                                        <span class="{% if item.status == 'FAILED' %}text-rose-700 font-medium{% elif item.status == 'SUCCESS' %}text-emerald-700{% else %}text-slate-700{% endif %}">
                                             {{ item.provider_message }}
-                                        </div>
+                                        </span>
+                                    {% elif item.status == "SUCCESS" %}
+                                        <span class="text-slate-400">Nạp thành công</span>
+                                    {% elif item.status == "PENDING" %}
+                                        <span class="text-slate-400">Đang chờ nhà mạng duyệt</span>
+                                    {% else %}
+                                        <span class="text-slate-400">-</span>
                                     {% endif %}
                                 </td>
                             </tr>
