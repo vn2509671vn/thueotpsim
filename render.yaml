@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: thue-sdt-nuoc-ngoai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    startCommand: gunicorn config.wsgi:application --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_URL_PATH
+        value: "admin/"
+      - key: TICK_TOKEN
+        generateValue: true
+      - key: FIVESIM_API_KEY
+        sync: false
+      - key: FIVESIM_COUNTRY
+        value: "usa"
+      - key: FIVESIM_OPERATOR
+        value: "any"
+      - key: FIVESIM_PRODUCT
+        value: "roblox"
+      - key: CARD_PARTNER_ID
+        sync: false
+      - key: CARD_PARTNER_KEY
+        sync: false
+      - key: CARD_API_BASE
+        sync: false
+      - key: CARD_CALLBACK_URL
+        sync: false
+      - key: FERNET_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

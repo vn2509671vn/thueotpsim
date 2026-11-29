@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Lịch sử nạp thẻ - T-Roblox Group{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <!-- Topup Sub-nav -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'topup:card' %}"
+               class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+                Nạp thẻ cào
+            </a>
+            <a href="{% url 'topup:bank' %}"
+               class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+                Chuyển khoản / Discord
+            </a>
+            <a href="{% url 'topup:history' %}"
+               class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm">
+                Lịch sử nạp thẻ
+            </a>
+        </div>
+
+        {% if has_pending %}
+            <span class="inline-flex items-center gap-2 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-medium text-amber-800">
+                <span class="h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span>
+                Có thẻ đang xử lý — tự động làm mới mỗi 5 giây
+            </span>
+        {% endif %}
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900">Lịch sử nạp thẻ cào</h1>
+            <a href="{% url 'topup:card' %}" class="text-sm font-semibold text-indigo-600 hover:underline">
+                + Nạp thẻ mới
+            </a>
+        </div>
+
+        {% if page_obj.object_list %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3">Thời gian</th>
+                            <th class="px-4 py-3">Nhà mạng</th>
+                            <th class="px-4 py-3">Mã thẻ / Seri</th>
+                            <th class="px-4 py-3 text-right">Mệnh giá gửi</th>
+                            <th class="px-4 py-3 text-right">Mệnh giá thực</th>
+                            <th class="px-4 py-3 text-right">Chiết khấu / Phí</th>
+                            <th class="px-4 py-3 text-right">Thực nhận</th>
+                            <th class="px-4 py-3">Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        {% for item in page_obj.object_list %}
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">
+                                    {{ item.created_at|date:"d/m/Y H:i" }}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-800">
+                                    {{ item.get_telco_display }}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-700">
+                                    <div>Mã: {{ item.masked_code }}</div>
+                                    <div class="text-slate-500">Seri: {{ item.serial }}</div>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-right font-medium text-slate-800">
+                                    {{ item.declared_amount|vnd }}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-right text-slate-700">
+                                    {% if item.real_amount is not None %}
+                                        {{ item.real_amount|vnd }}
+                                    {% else %}
+                                        <span class="text-slate-400">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-right text-xs text-slate-600">
+                                    {% if item.fee_percent is not None or item.fee_amount is not None %}
+                                        {% if item.fee_percent is not None %}{{ item.fee_percent }}%{% endif %}
+                                        {% if item.fee_amount is not None %} ({{ item.fee_amount|vnd }}){% endif %}
+                                    {% else %}
+                                        <span class="text-slate-400">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-right font-bold text-emerald-700">
+                                    {% if item.credited_amount is not None %}
+                                        {{ item.credited_amount|vnd }}
+                                    {% else %}
+                                        <span class="text-slate-400">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    {% if item.status == "SUCCESS" %}
+                                        <span class="inline-flex rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                            Thành công
+                                        </span>
+                                    {% elif item.status == "WRONG_AMOUNT" %}
+                                        <span class="inline-flex rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                            Sai mệnh giá
+                                        </span>
+                                    {% elif item.status == "PENDING" %}
+                                        <span class="inline-flex rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                                            Đang xử lý
+                                        </span>
+                                    {% else %}
+                                        <span class="inline-flex rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                            Thất bại
+                                        </span>
+                                    {% endif %}
+                                    {% if item.provider_message %}
+                                        <div class="mt-1 text-xs text-slate-500 max-w-xs truncate" title="{{ item.provider_message }}">
+                                            {{ item.provider_message }}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if page_obj.has_other_pages %}
+                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-sm">
+                    <span class="text-slate-600">
+                        Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                    </span>
+                    <div class="flex gap-2">
+                        {% if page_obj.has_previous %}
+                            <a href="?page={{ page_obj.previous_page_number }}"
+                               class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+                                Trước
+                            </a>
+                        {% endif %}
+                        {% if page_obj.has_next %}
+                            <a href="?page={{ page_obj.next_page_number }}"
+                               class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+                                Sau
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        {% else %}
+            <div class="px-6 py-12 text-center text-sm text-slate-500">
+                Bạn chưa có giao dịch nạp thẻ nào.
+                <a href="{% url 'topup:card' %}" class="font-semibold text-indigo-600 hover:underline ml-1">Nạp thẻ ngay</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if has_pending %}
+<script>
+setTimeout(function () {
+    window.location.reload();
+}, 5000);
+</script>
+{% endif %}
+{% endblock %}

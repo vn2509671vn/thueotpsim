@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Lịch sử thuê số - T-Roblox Group{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Lịch sử thuê số</h1>
+            <p class="text-sm text-slate-500 mt-1">Danh sách các số điện thoại bạn đã thuê trên hệ thống.</p>
+        </div>
+        <a href="{% url 'rental:rent' %}"
+           class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition">
+            Thuê số mới
+        </a>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <tr>
+                        <th class="px-4 py-3">Mã đơn</th>
+                        <th class="px-4 py-3">Số điện thoại</th>
+                        <th class="px-4 py-3">Dịch vụ</th>
+                        <th class="px-4 py-3">Mã OTP</th>
+                        <th class="px-4 py-3">Giá thuê</th>
+                        <th class="px-4 py-3">Trạng thái</th>
+                        <th class="px-4 py-3">Thời gian</th>
+                        <th class="px-4 py-3 text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for item in page_obj %}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="px-4 py-3 font-medium text-slate-900">#{{ item.pk }}</td>
+                            <td class="px-4 py-3 font-mono text-slate-800">{{ item.display_phone|default:"-" }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ item.country|upper }} / {{ item.service|title }}</td>
+                            <td class="px-4 py-3 font-mono font-bold text-emerald-700">{{ item.sms_code|default:"-" }}</td>
+                            <td class="px-4 py-3 text-slate-700">{{ item.price_charged|vnd }}</td>
+                            <td class="px-4 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+                                    {% if item.status == 'RECEIVED' or item.status == 'FINISHED' %}bg-emerald-100 text-emerald-800
+                                    {% elif item.status == 'PENDING' %}bg-amber-100 text-amber-800
+                                    {% else %}bg-slate-100 text-slate-700{% endif %}">
+                                    {{ item.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ item.created_at|date:"H:i d/m/Y" }}</td>
+                            <td class="px-4 py-3 text-right">
+                                <a href="{% url 'rental:detail' item.pk %}" class="text-indigo-600 hover:underline font-medium">
+                                    Chi tiết
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="8" class="px-4 py-8 text-center text-slate-500">
+                                Bạn chưa có lịch sử thuê số nào.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+                <div>Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</div>
+                <div class="flex items-center gap-2">
+                    {% if page_obj.has_previous %}
+                        <a href="?page={{ page_obj.previous_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1 hover:bg-slate-50">Trước</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1 hover:bg-slate-50">Sau</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

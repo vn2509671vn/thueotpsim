@@ -1,0 +1,42 @@
+<div class="mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900">Bảng quản trị hệ thống</h1>
+            <p class="text-sm text-slate-600">Quản lý người dùng, giao dịch, thẻ cào, thuê số và cấu hình.</p>
+        </div>
+        <span class="inline-flex items-center self-start rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-800">
+            Quản trị viên: {{ request.user.username }}
+        </span>
+    </div>
+
+    <nav class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm text-sm font-medium">
+        <a href="{% url 'manage_panel:dashboard' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'dashboard' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Tổng quan
+        </a>
+        <a href="{% url 'manage_panel:users' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'users' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Người dùng
+        </a>
+        <a href="{% url 'manage_panel:transactions' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'transactions' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Giao dịch
+        </a>
+        <a href="{% url 'manage_panel:cards' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'cards' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Thẻ cào
+        </a>
+        <a href="{% url 'manage_panel:rentals' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'rentals' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Thuê số
+        </a>
+        <a href="{% url 'manage_panel:settings' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'settings' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Cấu hình
+        </a>
+        <a href="{% url 'manage_panel:audit_logs' %}"
+           class="rounded-lg px-3 py-1.5 transition {% if active_tab == 'audit_logs' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            Nhật ký
+        </a>
+    </nav>
+</div>

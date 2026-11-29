@@ -1,0 +1,116 @@
+{% load humanize currency %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}T-Roblox Group - Thuê SĐT xác thực Roblox{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-6">
+                    <a href="{% url 'core:home' %}" class="flex items-center gap-2 font-bold text-lg text-indigo-600">
+                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-black">TR</span>
+                        <span>T-Roblox Group</span>
+                    </a>
+                    <nav class="hidden md:flex items-center gap-4 text-sm font-medium text-slate-600">
+                        <a href="{% url 'core:home' %}" class="hover:text-indigo-600 transition">Trang chủ</a>
+                        <a href="/rent/" class="hover:text-indigo-600 transition">Thuê số</a>
+                        <a href="/topup/" class="hover:text-indigo-600 transition">Nạp thẻ</a>
+                        {% if user.is_authenticated %}
+                            <a href="{% url 'wallet:transactions' %}" class="hover:text-indigo-600 transition">Giao dịch</a>
+                            <a href="{% url 'accounts:account' %}" class="hover:text-indigo-600 transition">Tài khoản</a>
+                            {% if user.is_staff %}
+                                <a href="/manage/" class="text-amber-600 hover:text-amber-700 font-semibold transition">Quản trị</a>
+                            {% endif %}
+                        {% endif %}
+                    </nav>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'wallet:transactions' %}"
+                           class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs sm:text-sm font-semibold text-emerald-700">
+                            <span>Số dư:</span>
+                            <span>{{ user.balance|vnd }}</span>
+                        </a>
+                        <a href="{% url 'accounts:logout' %}"
+                           class="hidden sm:inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 transition">
+                            Đăng xuất
+                        </a>
+                    {% else %}
+                        <a href="{% url 'accounts:login' %}"
+                           class="inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 transition">
+                            Đăng nhập
+                        </a>
+                        <a href="{% url 'accounts:register' %}"
+                           class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition">
+                            Đăng ký
+                        </a>
+                    {% endif %}
+                    <button type="button"
+                            onclick="document.getElementById('mobile-nav').classList.toggle('hidden')"
+                            class="md:hidden inline-flex items-center justify-center rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                            aria-label="Mở menu">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Nav -->
+            <nav id="mobile-nav" class="hidden md:hidden pb-4 pt-2 border-t border-slate-100 space-y-1 text-sm font-medium text-slate-700">
+                <a href="{% url 'core:home' %}" class="block rounded-lg px-3 py-2 hover:bg-slate-100">Trang chủ</a>
+                <a href="/rent/" class="block rounded-lg px-3 py-2 hover:bg-slate-100">Thuê số</a>
+                <a href="/topup/" class="block rounded-lg px-3 py-2 hover:bg-slate-100">Nạp thẻ</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'wallet:transactions' %}" class="block rounded-lg px-3 py-2 hover:bg-slate-100">Giao dịch</a>
+                    <a href="{% url 'accounts:account' %}" class="block rounded-lg px-3 py-2 hover:bg-slate-100">Tài khoản</a>
+                    {% if user.is_staff %}
+                        <a href="/manage/" class="block rounded-lg px-3 py-2 text-amber-600 font-semibold hover:bg-amber-50">Quản trị</a>
+                    {% endif %}
+                    <a href="{% url 'accounts:logout' %}" class="block rounded-lg px-3 py-2 text-rose-600 hover:bg-rose-50">Đăng xuất</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    {% if site_maintenance_mode %}
+        <div class="bg-amber-500 text-white text-center text-sm font-medium py-2 px-4">
+            Hệ thống đang bảo trì tạm thời. Vui lòng quay lại sau hoặc liên hệ Discord {{ site_discord_contact }}.
+        </div>
+    {% endif %}
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {% if messages %}
+            <div class="mb-6 space-y-2">
+                {% for message in messages %}
+                    <div class="rounded-lg border px-4 py-3 text-sm font-medium
+                        {% if message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-800
+                        {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800
+                        {% elif message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800
+                        {% else %}bg-sky-50 border-sky-200 text-sky-800{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-slate-500">
+            <p>&copy; {% now "Y" %} T-Roblox Group — Dịch vụ thuê số điện thoại Mỹ xác minh Roblox tự động 24/7.</p>
+            <p>Hỗ trợ Discord: <span class="font-semibold text-indigo-600">{{ site_discord_contact }}</span></p>
+        </div>
+    </footer>
+</body>
+</html>

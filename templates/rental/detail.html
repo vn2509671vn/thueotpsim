@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Chi tiết thuê số #{{ rental.pk }} - T-Roblox Group{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+    <div class="flex items-center justify-between gap-3">
+        <a href="{% url 'rental:rent' %}"
+           class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-indigo-600 transition">
+            &larr; Quay lại trang thuê số
+        </a>
+        <a href="{% url 'rental:history' %}"
+           class="text-sm font-medium text-indigo-600 hover:underline">
+            Lịch sử thuê số
+        </a>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+                <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Đơn thuê số #{{ rental.pk }}</span>
+                <h1 class="text-xl font-bold text-slate-900 mt-0.5">
+                    {{ rental.country|upper }} &bull; {{ rental.service|title }}
+                </h1>
+            </div>
+            <span id="status-badge"
+                  class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold
+                  {% if rental.sms_code or rental.status == 'RECEIVED' or rental.status == 'FINISHED' %}bg-emerald-100 text-emerald-800
+                  {% elif rental.status == 'PENDING' %}bg-amber-100 text-amber-800
+                  {% else %}bg-slate-100 text-slate-700{% endif %}">
+                {% if rental.sms_code or rental.status == 'RECEIVED' or rental.status == 'FINISHED' %}
+                    Đã nhận mã - Đơn thành công
+                {% else %}
+                    {{ rental.get_status_display }}
+                {% endif %}
+            </span>
+        </div>
+
+        <!-- Phone Number Box -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-medium text-slate-500">Số điện thoại của bạn</span>
+                    <span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-700/10">
+                        (Mã quốc gia Mỹ +1 đã được chọn sẵn trên Roblox)
+                    </span>
+                </div>
+                <div id="phone-number" class="mt-1 text-2xl sm:text-3xl font-mono font-bold text-slate-900 tracking-wide">
+                    {{ rental.display_phone|default:"Đang cập nhật..." }}
+                </div>
+            </div>
+            {% if rental.display_phone %}
+                <button type="button"
+                        id="copy-phone-btn"
+                        onclick="copyText('{{ rental.display_phone|escapejs }}', this)"
+                        class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition">
+                    Sao chép số
+                </button>
+            {% endif %}
+        </div>
+
+        <!-- Countdown Timer -->
+        <div id="countdown-wrapper"
+             class="{% if rental.status != 'PENDING' or rental.sms_code %}hidden{% endif %} flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900">
+            <span>Thời gian chờ SMS còn lại:</span>
+            <span id="countdown-timer" class="font-mono font-bold text-base">--:--</span>
+        </div>
+
+        <!-- SMS Code Box -->
+        <div class="rounded-xl border border-slate-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-slate-700">Mã xác minh OTP</span>
+                <span id="polling-indicator" class="text-xs text-slate-400 {% if rental.sms_code or rental.status != 'PENDING' and rental.status != 'RECEIVED' %}hidden{% endif %}">
+                    Tự động kiểm tra mỗi 4 giây...
+                </span>
+            </div>
+
+            <div id="sms-empty" class="{% if rental.sms_code %}hidden{% endif %} py-6 text-center text-sm text-slate-500">
+                {% if not rental.sms_code and rental.status == 'PENDING' or rental.status == 'RECEIVED' and not rental.sms_code %}
+                    Đang chờ tin nhắn từ Roblox. Vui lòng nhập số điện thoại ở trên vào Roblox để nhận mã.
+                {% elif rental.status == 'TIMEOUT' %}
+                    Đơn đã hết hạn thời gian chờ và tiền đã được hoàn lại vào ví của bạn.
+                {% elif rental.status == 'CANCELED' %}
+                    Đơn đã được hủy và tiền đã được hoàn lại vào ví của bạn.
+                {% else %}
+                    Không có mã OTP cho đơn này.
+                {% endif %}
+            </div>
+
+            <div id="sms-received" class="{% if not rental.sms_code %}hidden{% endif %} space-y-3 transition-all duration-300">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4">
+                    <div>
+                        <div class="text-xs text-emerald-700 font-medium">Mã OTP nhận được</div>
+                        <div id="sms-code-display" class="text-3xl font-mono font-bold text-emerald-800 tracking-widest mt-0.5">
+                            <span id="sms-code-value">{{ rental.sms_code }}</span>
+                        </div>
+                    </div>
+                    <button type="button"
+                            id="copy-otp-btn"
+                            onclick="copyText(document.getElementById('sms-code-display').textContent.trim(), this)"
+                            class="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition">
+                        Sao chép OTP
+                    </button>
+                </div>
+
+                <div id="sms-text-wrapper" class="{% if not rental.sms_text %}hidden{% endif %}">
+                    <div class="text-xs font-medium text-slate-500 mb-1">Nội dung tin nhắn đầy đủ</div>
+                    <pre id="sms-text-value" class="whitespace-pre-wrap rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 font-mono">{{ rental.sms_text }}</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div class="text-xs text-slate-500">
+                Giá thuê: <span class="font-semibold text-slate-700">{{ rental.price_charged|vnd }}</span>
+                &bull; Tạo lúc {{ rental.created_at|date:"H:i d/m/Y" }}
+            </div>
+
+            <div class="flex items-center gap-3">
+                <form id="cancel-form" method="post" action="{% url 'rental:cancel' rental.pk %}"
+                      class="{% if rental.status != 'PENDING' or rental.sms_code %}hidden{% endif %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            onclick="return confirm('Bạn chắc chắn muốn hủy số này và nhận hoàn tiền?')"
+                            class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition">
+                        Hủy đơn &amp; Nhận hoàn tiền
+                    </button>
+                </form>
+
+                <div id="completed-badge"
+                     class="{% if not rental.sms_code and rental.status != 'RECEIVED' and rental.status != 'FINISHED' %}hidden{% endif %} inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-sm font-semibold text-emerald-800">
+                    <svg class="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    </svg>
+                    Đơn hoàn tất thành công
+                </div>
+
+                {% if rental.status == 'TIMEOUT' %}
+                    <span class="text-sm font-medium text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                        Đã hết hạn &bull; Tiền đã hoàn về ví
+                    </span>
+                {% elif rental.status == 'CANCELED' %}
+                    <span class="text-sm font-medium text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                        Đã hủy &bull; Tiền đã hoàn về ví
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyText(text, btn) {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(function() {
+        const original = btn.textContent;
+        btn.textContent = "Đã sao chép!";
+        setTimeout(function() {
+            btn.textContent = original;
+        }, 1500);
+    });
+}
+
+(function() {
+    let remainingSeconds = {{ remaining_seconds|default:0 }};
+    let currentStatus = "{{ rental.status|escapejs }}";
+    let hasSmsCode = {% if rental.sms_code %}true{% else %}false{% endif %};
+    const statusUrl = "{% url 'rental:api_status' rental.pk %}";
+
+    let pollInterval = null;
+    let timerInterval = null;
+
+    const timerEl = document.getElementById("countdown-timer");
+    const timerWrapper = document.getElementById("countdown-wrapper");
+    const statusBadge = document.getElementById("status-badge");
+    const pollingIndicator = document.getElementById("polling-indicator");
+    const smsEmpty = document.getElementById("sms-empty");
+    const smsReceived = document.getElementById("sms-received");
+    const smsCodeDisplay = document.getElementById("sms-code-display");
+    const smsCodeValue = document.getElementById("sms-code-value");
+    const smsTextWrapper = document.getElementById("sms-text-wrapper");
+    const smsTextValue = document.getElementById("sms-text-value");
+    const copyOtpBtn = document.getElementById("copy-otp-btn");
+    const cancelForm = document.getElementById("cancel-form");
+    const completedBadge = document.getElementById("completed-badge");
+
+    function formatTime(secs) {
+        const s = Math.max(0, Math.floor(secs));
+        const m = String(Math.floor(s / 60)).padStart(2, "0");
+        const rem = String(s % 60).padStart(2, "0");
+        return m + ":" + rem;
+    }
+
+    function updateCountdown() {
+        if (currentStatus !== "PENDING" || hasSmsCode) {
+            if (timerWrapper) timerWrapper.classList.add("hidden");
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            return;
+        }
+        if (timerEl) timerEl.textContent = formatTime(remainingSeconds);
+        if (remainingSeconds > 0) {
+            remainingSeconds -= 1;
+        }
+    }
+
+    function applyBadgeStyle(status) {
+        if (!statusBadge) return;
+        statusBadge.className = "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold";
+        if (status === "RECEIVED" || status === "FINISHED") {
+            statusBadge.classList.add("bg-emerald-100", "text-emerald-800");
+        } else if (status === "PENDING") {
+            statusBadge.classList.add("bg-amber-100", "text-amber-800");
+        } else {
+            statusBadge.classList.add("bg-slate-100", "text-slate-700");
+        }
+    }
+
+    function onOtpReceived(code, text) {
+        hasSmsCode = true;
+        if (smsCodeDisplay) smsCodeDisplay.textContent = code;
+        if (smsCodeValue) smsCodeValue.textContent = code;
+        if (smsTextValue && text) {
+            smsTextValue.textContent = text;
+            if (smsTextWrapper) smsTextWrapper.classList.remove("hidden");
+        }
+        if (smsEmpty) smsEmpty.classList.add("hidden");
+        if (smsReceived) {
+            smsReceived.classList.remove("hidden");
+            smsReceived.classList.add("ring-2", "ring-emerald-500", "transition-all", "duration-500");
+            setTimeout(function() {
+                smsReceived.classList.remove("ring-2", "ring-emerald-500");
+            }, 1500);
+        }
+        if (copyOtpBtn) copyOtpBtn.classList.remove("hidden");
+
+        if (timerWrapper) timerWrapper.classList.add("hidden");
+        if (pollingIndicator) pollingIndicator.classList.add("hidden");
+        if (cancelForm) cancelForm.classList.add("hidden");
+        if (completedBadge) completedBadge.classList.remove("hidden");
+
+        if (statusBadge) {
+            statusBadge.textContent = "Đã nhận mã - Đơn thành công";
+            applyBadgeStyle("RECEIVED");
+        }
+
+        if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+        }
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+    }
+
+    async function pollStatus() {
+        if (hasSmsCode) {
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+            return;
+        }
+
+        if (!["PENDING", "RECEIVED"].includes(currentStatus)) {
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+            return;
+        }
+
+        try {
+            const resp = await fetch(statusUrl, { headers: { "Accept": "application/json" } });
+            if (!resp.ok) return;
+            const data = await resp.json();
+
+            currentStatus = data.status;
+            remainingSeconds = data.remaining_seconds || 0;
+
+            if (data.display_phone) {
+                const phoneEl = document.getElementById("phone-number");
+                if (phoneEl && (!phoneEl.textContent || phoneEl.textContent.includes("Đang cập nhật"))) {
+                    phoneEl.textContent = data.display_phone;
+                }
+            }
+
+            if (data.sms_code) {
+                onOtpReceived(data.sms_code, data.sms_text || "");
+                return;
+            }
+
+            if (statusBadge) statusBadge.textContent = data.status_display || data.status;
+            applyBadgeStyle(currentStatus);
+
+            if (!["PENDING", "RECEIVED"].includes(currentStatus)) {
+                if (timerWrapper) timerWrapper.classList.add("hidden");
+                if (pollingIndicator) pollingIndicator.classList.add("hidden");
+                if (cancelForm) cancelForm.classList.add("hidden");
+                if (smsEmpty) {
+                    if (currentStatus === "TIMEOUT") {
+                        smsEmpty.textContent = "Đơn đã hết hạn thời gian chờ và tiền đã được hoàn lại vào ví của bạn.";
+                    } else if (currentStatus === "CANCELED") {
+                        smsEmpty.textContent = "Đơn đã được hủy và tiền đã được hoàn lại vào ví của bạn.";
+                    }
+                }
+                if (pollInterval) {
+                    clearInterval(pollInterval);
+                    pollInterval = null;
+                }
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+            }
+        } catch (e) {
+            // Ignore transient network errors and retry on next tick
+        }
+    }
+
+    if (!hasSmsCode && ["PENDING", "RECEIVED"].includes(currentStatus)) {
+        updateCountdown();
+        timerInterval = setInterval(updateCountdown, 1000);
+        pollInterval = setInterval(pollStatus, 4000);
+    }
+})();
+</script>
+{% endblock %}

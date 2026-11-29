@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Nhật ký quản trị - T-Roblox Group{% endblock %}
+
+{% block content %}
+{% include "manage_panel/_nav.html" %}
+
+<div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 class="text-base font-bold text-slate-900">Nhật ký thao tác quản trị (Audit Logs)</h2>
+        <form method="get" class="flex flex-wrap items-center gap-2">
+            <input type="text" name="username" value="{{ username }}" placeholder="Người dùng mục tiêu..."
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+            <select name="action" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+                <option value="">Tất cả hành động</option>
+                {% for val, label in action_choices %}
+                    <option value="{{ val }}" {% if action_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition">
+                Lọc
+            </button>
+        </form>
+    </div>
+
+    {% if page_obj.object_list %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">Thời gian</th>
+                        <th class="px-4 py-3">Quản trị viên</th>
+                        <th class="px-4 py-3">Hành động</th>
+                        <th class="px-4 py-3">Mục tiêu</th>
+                        <th class="px-4 py-3">IP</th>
+                        <th class="px-4 py-3">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for log in page_obj %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-900">{{ log.admin.username|default:"system" }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                    {{ log.get_action_display }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                {% if log.target_user %}
+                                    <a href="{% url 'manage_panel:user_detail' log.target_user.pk %}" class="text-indigo-600 hover:underline">
+                                        {{ log.target_user.username }}
+                                    </a>
+                                {% else %}-{% endif %}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-500">{{ log.ip|default:"-" }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ log.detail|default:"-" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-sm">
+                <span class="text-slate-600">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                <div class="flex gap-2">
+                    {% if page_obj.has_previous %}
+                        <a href="?username={{ username|urlencode }}&action={{ action_filter|urlencode }}&page={{ page_obj.previous_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Trước</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a href="?username={{ username|urlencode }}&action={{ action_filter|urlencode }}&page={{ page_obj.next_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Sau</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="p-8 text-center text-sm text-slate-500">Chưa có nhật ký quản trị nào.</div>
+    {% endif %}
+</div>
+{% endblock %}

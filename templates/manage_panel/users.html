@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Quản lý người dùng - T-Roblox Group{% endblock %}
+
+{% block content %}
+{% include "manage_panel/_nav.html" %}
+
+<div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 class="text-base font-bold text-slate-900">Danh sách người dùng</h2>
+        <form method="get" class="flex flex-wrap items-center gap-2">
+            <input type="text" name="q" value="{{ q }}" placeholder="Tìm tên đăng nhập..."
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+            <select name="is_locked" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+                <option value="">Tất cả trạng thái</option>
+                <option value="0" {% if locked_filter == '0' %}selected{% endif %}>Đang hoạt động</option>
+                <option value="1" {% if locked_filter == '1' %}selected{% endif %}>Đã bị khóa</option>
+            </select>
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition">
+                Lọc
+            </button>
+        </form>
+    </div>
+
+    {% if page_obj.object_list %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">ID</th>
+                        <th class="px-4 py-3">Tên đăng nhập</th>
+                        <th class="px-4 py-3 text-right">Số dư</th>
+                        <th class="px-4 py-3">Trạng thái</th>
+                        <th class="px-4 py-3">Ngày tạo</th>
+                        <th class="px-4 py-3 text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for u in page_obj %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-3 text-slate-500">#{{ u.id }}</td>
+                            <td class="px-4 py-3 font-semibold text-slate-900">
+                                {{ u.username }}
+                                {% if u.is_staff %}
+                                    <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Staff</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right font-semibold text-emerald-700">{{ u.balance|vnd }}</td>
+                            <td class="px-4 py-3">
+                                {% if u.is_locked %}
+                                    <span class="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-medium text-rose-700">Bị khóa</span>
+                                {% else %}
+                                    <span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">Hoạt động</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ u.created_at|date:"d/m/Y H:i" }}</td>
+                            <td class="px-4 py-3 text-right">
+                                <a href="{% url 'manage_panel:user_detail' u.pk %}"
+                                   class="inline-flex rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50">
+                                    Chi tiết
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-sm">
+                <span class="text-slate-600">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                <div class="flex gap-2">
+                    {% if page_obj.has_previous %}
+                        <a href="?q={{ q|urlencode }}&is_locked={{ locked_filter|urlencode }}&page={{ page_obj.previous_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Trước</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a href="?q={{ q|urlencode }}&is_locked={{ locked_filter|urlencode }}&page={{ page_obj.next_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Sau</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="p-8 text-center text-sm text-slate-500">Không tìm thấy người dùng phù hợp.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Quản lý giao dịch - T-Roblox Group{% endblock %}
+
+{% block content %}
+{% include "manage_panel/_nav.html" %}
+
+<div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <h2 class="text-base font-bold text-slate-900">Tất cả giao dịch ví</h2>
+        <form method="get" class="flex flex-wrap items-center gap-2">
+            <input type="text" name="username" value="{{ filters.username }}" placeholder="Tên đăng nhập..."
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+            <select name="type" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+                <option value="">Tất cả loại</option>
+                {% for val, label in tx_types %}
+                    <option value="{{ val }}" {% if filters.type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <input type="date" name="date_from" value="{{ filters.date_from }}"
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+            <input type="date" name="date_to" value="{{ filters.date_to }}"
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none">
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition">
+                Lọc
+            </button>
+            <a href="?username={{ filters.username|urlencode }}&type={{ filters.type|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&export=csv"
+               class="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition">
+                Xuất CSV
+            </a>
+        </form>
+    </div>
+
+    {% if page_obj.object_list %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">ID</th>
+                        <th class="px-4 py-3">Thời gian</th>
+                        <th class="px-4 py-3">Người dùng</th>
+                        <th class="px-4 py-3">Loại</th>
+                        <th class="px-4 py-3 text-right">Số tiền</th>
+                        <th class="px-4 py-3 text-right">Số dư sau</th>
+                        <th class="px-4 py-3">Ghi chú</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for tx in page_obj %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-3 text-slate-500">#{{ tx.id }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ tx.created_at|date:"d/m/Y H:i:s" }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap font-semibold">
+                                <a href="{% url 'manage_panel:user_detail' tx.user.pk %}" class="text-indigo-600 hover:underline">
+                                    {{ tx.user.username }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-800">{{ tx.get_type_display }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-right font-semibold {% if tx.amount >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                                {% if tx.amount >= 0 %}+{% endif %}{{ tx.amount|vnd }}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-right text-slate-700">{{ tx.balance_after|vnd }}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{ tx.note|default:"-" }}
+                                {% if tx.ref_type or tx.ref_id %}
+                                    <span class="text-xs text-slate-400">({{ tx.ref_type }}#{{ tx.ref_id }})</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-sm">
+                <span class="text-slate-600">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                <div class="flex gap-2">
+                    {% if page_obj.has_previous %}
+                        <a href="?username={{ filters.username|urlencode }}&type={{ filters.type|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&page={{ page_obj.previous_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Trước</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a href="?username={{ filters.username|urlencode }}&type={{ filters.type|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&page={{ page_obj.next_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Sau</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="p-8 text-center text-sm text-slate-500">Không có giao dịch nào phù hợp.</div>
+    {% endif %}
+</div>
+{% endblock %}

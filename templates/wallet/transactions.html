@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Lịch sử giao dịch - T-Roblox Group{% endblock %}
+
+{% block content %}
+<div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+            <h1 class="text-lg font-bold text-slate-900">Lịch sử giao dịch</h1>
+            <p class="text-sm text-slate-600">Sổ cái biến động số dư tài khoản của bạn.</p>
+        </div>
+        <div class="text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+            Số dư hiện tại: {{ user.balance|vnd }}
+        </div>
+    </div>
+
+    {% if page_obj.object_list %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">Thời gian</th>
+                        <th class="px-4 py-3">Loại</th>
+                        <th class="px-4 py-3 text-right">Số tiền</th>
+                        <th class="px-4 py-3 text-right">Số dư sau</th>
+                        <th class="px-4 py-3">Ghi chú</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for tx in page_obj %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ tx.created_at|date:"d/m/Y H:i:s" }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-900">{{ tx.get_type_display }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-right font-semibold {% if tx.amount >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                                {% if tx.amount >= 0 %}+{% endif %}{{ tx.amount|vnd }}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-right text-slate-700">{{ tx.balance_after|vnd }}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {{ tx.note|default:"-" }}
+                                {% if tx.ref_type or tx.ref_id %}
+                                    <span class="text-xs text-slate-400">({{ tx.ref_type }}#{{ tx.ref_id }})</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-sm">
+                <span class="text-slate-600">
+                    Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+                <div class="flex gap-2">
+                    {% if page_obj.has_previous %}
+                        <a href="?page={{ page_obj.previous_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Trước</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}"
+                           class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">Sau</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="p-8 text-center text-sm text-slate-500">
+            Chưa có giao dịch nào.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

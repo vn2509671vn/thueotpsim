@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Tổng quan quản trị - T-Roblox Group{% endblock %}
+
+{% block content %}
+{% include "manage_panel/_nav.html" %}
+
+{% if fivesim_is_low %}
+    <div class="mb-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between gap-3">
+        <div>
+            <span class="font-bold">Cảnh báo số dư 5sim thấp!</span>
+            Số dư hiện tại: <span class="font-bold">{{ fivesim_balance|floatformat:2 }} RUB</span>
+            (ngưỡng cảnh báo: {{ low_balance_alert }} RUB). Vui lòng nạp thêm vào tài khoản 5sim.
+        </div>
+    </div>
+{% elif fivesim_error %}
+    <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <span class="font-semibold">Không thể lấy số dư 5sim:</span> {{ fivesim_error }}
+    </div>
+{% endif %}
+
+<!-- KPI Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Tổng người dùng</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ total_users|intcomma }}</p>
+        <p class="mt-1 text-xs text-slate-500">Tổng số dư ví: <span class="font-semibold text-emerald-700">{{ total_balance|vnd }}</span></p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Doanh thu nạp tiền</p>
+        <p class="mt-2 text-2xl font-bold text-emerald-600">{{ today_topup_revenue|vnd }}</p>
+        <p class="mt-1 text-xs text-slate-500">Tháng này: <span class="font-semibold text-slate-700">{{ month_topup_revenue|vnd }}</span></p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Thuê số &amp; Thẻ chờ</p>
+        <p class="mt-2 text-2xl font-bold text-indigo-600">{{ today_rentals_count|intcomma }}</p>
+        <p class="mt-1 text-xs text-slate-500">
+            Lượt thuê hôm nay · Thẻ chờ duyệt:
+            <a href="{% url 'manage_panel:cards' %}?status=PENDING" class="font-semibold text-amber-600 hover:underline">{{ pending_cards_count }}</a>
+        </p>
+    </div>
+
+    <div class="rounded-2xl border {% if fivesim_is_low %}border-rose-300 bg-rose-50{% else %}border-slate-200 bg-white{% endif %} p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Số dư 5sim &amp; Lợi nhuận ước tính</p>
+        <p class="mt-2 text-2xl font-bold {% if fivesim_is_low %}text-rose-700{% else %}text-slate-900{% endif %}">
+            {% if fivesim_balance is not None %}{{ fivesim_balance|floatformat:2 }} RUB{% else %}N/A{% endif %}
+        </p>
+        <p class="mt-1 text-xs text-slate-600">
+            Lãi hôm nay: <span class="font-semibold {% if today_profit_vnd >= 0 %}text-emerald-700{% else %}text-rose-700{% endif %}">{{ today_profit_vnd|vnd_signed }}</span>
+            · Tháng: <span class="font-semibold">{{ month_profit_vnd|vnd_signed }}</span>
+        </p>
+    </div>
+</div>
+
+<!-- Recent Audit Logs -->
+<div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Hoạt động quản trị gần đây</h2>
+        <a href="{% url 'manage_panel:audit_logs' %}" class="text-sm font-medium text-indigo-600 hover:underline">Xem tất cả</a>
+    </div>
+    {% if recent_logs %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">Thời gian</th>
+                        <th class="px-4 py-3">Quản trị viên</th>
+                        <th class="px-4 py-3">Hành động</th>
+                        <th class="px-4 py-3">Mục tiêu</th>
+                        <th class="px-4 py-3">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for log in recent_logs %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ log.created_at|date:"d/m/Y H:i" }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-900">{{ log.admin.username|default:"system" }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                    {{ log.get_action_display }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-slate-700">
+                                {% if log.target_user %}
+                                    <a href="{% url 'manage_panel:user_detail' log.target_user.pk %}" class="text-indigo-600 hover:underline">
+                                        {{ log.target_user.username }}
+                                    </a>
+                                {% else %}-{% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">{{ log.detail|default:"-" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="p-6 text-center text-sm text-slate-500">Chưa có nhật ký quản trị nào.</div>
+    {% endif %}
+</div>
+{% endblock %}

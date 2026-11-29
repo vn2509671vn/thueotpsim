@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% load humanize currency %}
+
+{% block title %}Thuê số điện thoại Mỹ - T-Roblox Group{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Thuê số điện thoại Mỹ (Roblox)</h1>
+            <p class="text-sm text-slate-500 mt-1">Nhận mã OTP xác minh tài khoản Roblox tự động trong vài giây.</p>
+        </div>
+        <a href="{% url 'rental:history' %}"
+           class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+            Lịch sử thuê số
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Rental Order Card -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="h-12 w-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg">
+                        US
+                    </div>
+                    <div>
+                        <h2 class="font-semibold text-slate-900 text-lg">Số điện thoại Hoa Kỳ (+1)</h2>
+                        <p class="text-sm text-slate-500">Dịch vụ: <span class="font-medium text-slate-700">Roblox</span></p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-slate-500">Giá thuê / lượt</div>
+                    <div class="text-2xl font-bold text-indigo-600">{{ rent_price_vnd|vnd }}</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                    <div class="text-xs text-slate-500">Tình trạng kho số</div>
+                    {% if availability.available %}
+                        <div class="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+                            <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                            Còn {{ availability.count|intcomma }} số
+                        </div>
+                    {% else %}
+                        <div class="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-rose-600">
+                            <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+                            Tạm hết số
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                    <div class="text-xs text-slate-500">Số dư hiện tại</div>
+                    <div class="mt-1 text-sm font-bold {% if user.balance >= rent_price_vnd %}text-slate-900{% else %}text-rose-600{% endif %}">
+                        {{ user.balance|vnd }}
+                    </div>
+                </div>
+
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                    <div class="text-xs text-slate-500">Thời gian chờ tối đa</div>
+                    <div class="mt-1 text-sm font-semibold text-slate-900">15 phút (tự hoàn tiền)</div>
+                </div>
+            </div>
+
+            <div class="rounded-xl bg-sky-50 border border-sky-200 p-4 text-sm text-sky-900 space-y-1">
+                <p class="font-semibold">Lưu ý khi thuê số:</p>
+                <ul class="list-disc list-inside space-y-1 text-sky-800">
+                    <li>Nếu quá 15 phút không nhận được SMS hoặc bạn bấm <strong>Hủy</strong> khi chưa có mã, tiền sẽ được hoàn lại 100% vào ví.</li>
+                    <li>Mỗi tài khoản chỉ giữ tối đa {{ max_pending }} số đang chờ SMS cùng lúc.</li>
+                </ul>
+            </div>
+
+            <form method="post" action="{% url 'rental:rent' %}" class="pt-2">
+                {% csrf_token %}
+                {% if maintenance_mode %}
+                    <button type="button" disabled
+                            class="w-full rounded-xl bg-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 cursor-not-allowed">
+                        Hệ thống đang bảo trì
+                    </button>
+                {% elif user.balance < rent_price_vnd %}
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <a href="/topup/"
+                           class="flex-1 text-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition">
+                            Số dư không đủ — Nạp thẻ ngay
+                        </a>
+                    </div>
+                {% elif not availability.available %}
+                    <button type="submit"
+                            class="w-full rounded-xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white hover:bg-amber-600 transition">
+                        Thử thuê số ngay ({{ rent_price_vnd|vnd }})
+                    </button>
+                {% else %}
+                    <button type="submit"
+                            class="w-full rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 shadow-sm transition">
+                        Thuê số ngay ({{ rent_price_vnd|vnd }})
+                    </button>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Active Rentals Sidebar -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <h3 class="font-semibold text-slate-900">Số đang hoạt động</h3>
+            {% if active_rentals %}
+                <div class="space-y-3">
+                    {% for item in active_rentals %}
+                        <a href="{% url 'rental:detail' item.pk %}"
+                           class="block rounded-xl border border-slate-200 p-3.5 hover:border-indigo-300 hover:bg-indigo-50/40 transition">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono font-semibold text-slate-900 text-sm">
+                                    {{ item.display_phone|default:"Đang cấp số..." }}
+                                </span>
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+                                    {% if item.status == 'RECEIVED' %}bg-emerald-100 text-emerald-800
+                                    {% else %}bg-amber-100 text-amber-800{% endif %}">
+                                    {{ item.get_status_display }}
+                                </span>
+                            </div>
+                            <div class="mt-1.5 flex items-center justify-between text-xs text-slate-500">
+                                <span>Đơn #{{ item.pk }}</span>
+                                {% if item.sms_code %}
+                                    <span class="font-mono font-bold text-emerald-700">OTP: {{ item.sms_code }}</span>
+                                {% else %}
+                                    <span>Nhấn để xem chi tiết &rarr;</span>
+                                {% endif %}
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                    Bạn chưa có số nào đang chờ SMS.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
