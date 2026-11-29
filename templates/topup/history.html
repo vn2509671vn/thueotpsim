@@ -63,8 +63,24 @@
                                     {{ item.get_telco_display }}
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-700">
-                                    <div>Mã: {{ item.masked_code }}</div>
-                                    <div class="text-slate-500">Seri: {{ item.serial }}</div>
+                                    <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                                        <span>Mã: {{ item.raw_code|default:item.masked_code }}</span>
+                                        <button type="button"
+                                                onclick="navigator.clipboard.writeText('{{ item.raw_code|default:item.masked_code }}'); this.innerText='✓'; setTimeout(() => this.innerText='📋', 1500);"
+                                                title="Sao chép mã thẻ"
+                                                class="text-slate-400 hover:text-indigo-600 transition px-1 py-0.5 rounded cursor-pointer">
+                                            📋
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 text-slate-500">
+                                        <span>Seri: {{ item.serial }}</span>
+                                        <button type="button"
+                                                onclick="navigator.clipboard.writeText('{{ item.serial }}'); this.innerText='✓'; setTimeout(() => this.innerText='📋', 1500);"
+                                                title="Sao chép số seri"
+                                                class="text-slate-400 hover:text-indigo-600 transition px-1 py-0.5 rounded cursor-pointer">
+                                            📋
+                                        </button>
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap text-right font-medium text-slate-800">
                                     {{ item.declared_amount|vnd }}

@@ -60,10 +60,12 @@ def _fetch_fivesim_profile() -> tuple[dict | None, str | None]:
 
 
 def _decrypt_card_code(card) -> str:
-    for attr in ("decrypt_code", "get_code", "get_decrypted_code"):
-        fn = getattr(card, attr, None)
-        if callable(fn):
-            return fn()
+    for attr in ("raw_code", "decrypt_code", "get_code", "get_decrypted_code"):
+        val = getattr(card, attr, None)
+        if callable(val):
+            return val()
+        if isinstance(val, str) and val:
+            return val
     if hasattr(card, "code") and isinstance(card.code, str):
         return card.code
     encrypted = getattr(card, "encrypted_code", "")

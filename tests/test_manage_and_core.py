@@ -192,6 +192,25 @@ class ManageAndCoreTests(TestCase):
             ).exists()
         )
 
+    def test_staff_cards_list_displays_unmasked_code(self):
+        from topup.models import encrypt_card_code
+
+        pin_code = "88997766554433"
+        CardTopup.objects.create(
+            user=self.normal_user,
+            telco="VIETTEL",
+            declared_amount=50000,
+            serial="SERI123456789",
+            encrypted_code=encrypt_card_code(pin_code),
+            masked_code="****4433",
+            status=CardTopup.Status.PENDING,
+        )
+        self.client.force_login(self.staff)
+        resp = self.client.get(reverse("manage_panel:cards"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, pin_code)
+        self.assertContains(resp, "SERI123456789")
+
     def test_staff_cancel_rental(self):
         wallet_apply(self.normal_user, 50000, Transaction.Type.TOPUP_MANUAL, note="Seed")
         wallet_apply(self.normal_user, -30000, Transaction.Type.RENT_PHONE, note="Rent")

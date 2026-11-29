@@ -65,12 +65,13 @@ class TopupTests(TestCase):
         self.assertNotIn(raw_code, topup.masked_code)
         self.assertNotEqual(topup.encrypted_code, raw_code)
         self.assertEqual(topup.get_decrypted_code(), raw_code)
+        self.assertEqual(topup.raw_code, raw_code)
 
-        # History page must not expose raw code
+        # History page displays full raw code so user can verify entered code
         history_resp = self.client.get(reverse("topup:history"))
         self.assertEqual(history_resp.status_code, 200)
-        self.assertNotContains(history_resp, raw_code)
-        self.assertContains(history_resp, "****2345")
+        self.assertContains(history_resp, raw_code)
+        self.assertContains(history_resp, raw_serial)
 
     def test_card_submit_provider_error_marks_failed_and_no_credit(self):
         self.client.force_login(self.user)

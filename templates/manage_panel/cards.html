@@ -54,8 +54,26 @@
                             </td>
                             <td class="px-4 py-3 font-medium text-slate-900">{{ card.telco }}</td>
                             <td class="px-4 py-3 font-mono text-xs text-slate-600">
-                                <div>S: {{ card.serial }}</div>
-                                <div>M: {{ card.masked_code }}</div>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-slate-500">S:</span>
+                                    <span class="font-medium text-slate-700 select-all">{{ card.serial }}</span>
+                                    <button type="button"
+                                            onclick="navigator.clipboard.writeText('{{ card.serial }}'); this.innerText='✓'; setTimeout(() => this.innerText='📋', 1500);"
+                                            title="Sao chép seri"
+                                            class="text-slate-400 hover:text-indigo-600 transition px-1 py-0.5 rounded cursor-pointer">
+                                        📋
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-slate-500">M:</span>
+                                    <span class="font-semibold text-slate-800 select-all">{{ card.raw_code|default:card.masked_code }}</span>
+                                    <button type="button"
+                                            onclick="navigator.clipboard.writeText('{{ card.raw_code|default:card.masked_code }}'); this.innerText='✓'; setTimeout(() => this.innerText='📋', 1500);"
+                                            title="Sao chép mã thẻ"
+                                            class="text-slate-400 hover:text-indigo-600 transition px-1 py-0.5 rounded cursor-pointer">
+                                        📋
+                                    </button>
+                                </div>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="font-medium text-slate-900">{{ card.declared_amount|vnd }}</div>

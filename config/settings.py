@@ -3,6 +3,7 @@ Django settings for WebsiteThueSDTNuocNgoai.
 """
 import importlib.util
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -120,7 +121,14 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # Database: PostgreSQL via DATABASE_URL with CONN_MAX_AGE=600, or SQLite fallback
 DATABASE_URL = _env_str("DATABASE_URL", default="")
-if DATABASE_URL:
+if "test" in sys.argv:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": ":memory:",
+        }
+    }
+elif DATABASE_URL:
     is_transaction_pooler = ":6543" in DATABASE_URL
     parsed_db = dj_database_url.parse(
         DATABASE_URL,
@@ -144,13 +152,18 @@ else:
         }
     }
 
-# Password hashing: Argon2 first
-PASSWORD_HASHERS = [
-    "django.contrib.auth.hashers.Argon2PasswordHasher",
-    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
-    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
-    "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
-]
+# Password hashing: Fast MD5 during tests, Argon2 first in production
+if "test" in sys.argv:
+    PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.MD5PasswordHasher",
+    ]
+else:
+    PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.Argon2PasswordHasher",
+        "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+        "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+        "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
+    ]
 
 AUTH_PASSWORD_VALIDATORS = [
     {

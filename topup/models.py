@@ -100,5 +100,15 @@ class CardTopup(models.Model):
     def __str__(self) -> str:
         return f"{self.user.username} - {self.telco} {self.declared_amount}đ ({self.status})"
 
+    @property
+    def raw_code(self) -> str:
+        """Return the full unmasked/decrypted card code, falling back to masked_code."""
+        if not self.encrypted_code:
+            return self.masked_code or ""
+        try:
+            return decrypt_card_code(self.encrypted_code)
+        except Exception:
+            return self.masked_code or ""
+
     def get_decrypted_code(self) -> str:
-        return decrypt_card_code(self.encrypted_code)
+        return self.raw_code
