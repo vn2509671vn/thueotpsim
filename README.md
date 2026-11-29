@@ -185,26 +185,76 @@ postgresql://postgres.[project-ref]:[YOUR-PASSWORD]@aws-0-[region].pooler.supaba
 
 ---
 
-## 7. Deploy lên Render.com qua `render.yaml`
+## 7. Hướng dẫn chi tiết Deploy lên Render.com (Từng bước bấm tay hoặc Blueprint)
 
-Repo đã có sẵn file Blueprint `render.yaml`:
-- `buildCommand`: `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate`
-- `startCommand`: `gunicorn config.wsgi:application --workers 2 --threads 4 --timeout 60`
-- `healthCheckPath`: `/healthz`
+Có 2 cách deploy lên Render. Dưới đây là hướng dẫn chi tiết theo cả 2 cách:
 
-Các bước thực hiện:
-1. Chuẩn bị `DATABASE_URL` từ **Supabase PostgreSQL** theo hướng dẫn ở Mục 6 (hoặc Render Postgres).
-2. Trên Render Dashboard, chọn **New + -> Blueprint**, kết nối repo chứa `render.yaml`.
-3. Điền các biến môi trường còn thiếu (`sync: false` trong `render.yaml`):
-   - `ALLOWED_HOSTS`: domain Render của bạn (VD: `thue-sdt-nuoc-ngoai.onrender.com`).
-   - `DATABASE_URL`: chuỗi kết nối Supabase PostgreSQL đã tạo ở Mục 6.
-   - `FIVESIM_API_KEY`, `CARD_PARTNER_ID`, `CARD_PARTNER_KEY`, `CARD_API_BASE`, `CARD_CALLBACK_URL`.
-   - `FERNET_KEY`: khóa Fernet vừa tạo.
-   - `SENTRY_DSN` (nếu dùng).
-4. Sau khi deploy thành công, mở Shell trên Render để tạo tài khoản quản trị:
-   ```bash
-   python manage.py createsuperuser
-   ```
+### Cách 1: Tạo thủ công Web Service (Khuyên dùng - Dễ kiểm soát nhất)
+
+1. Truy cập [https://dashboard.render.com](https://dashboard.render.com) -> Bấm **New +** -> Chọn **Web Service**.
+2. Chọn **Build and deploy from a Git repository** -> Kết nối tài khoản GitHub -> Chọn repository `vn2509671vn/thueotpsim`.
+3. Điền các trường cấu hình cơ bản:
+   - **Name**: `troblox-otp` (hoặc tên tùy bạn chọn).
+   - **Region**: `Singapore` (để cùng khu vực với Supabase database đã tạo ở Singapore, tốc độ nhanh nhất).
+   - **Branch**: `main`.
+   - **Root Directory**: Để trống.
+   - **Runtime**: `Python 3`.
+   - **Build Command**:
+     ```bash
+     pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+     ```
+   - **Start Command**:
+     ```bash
+     gunicorn config.wsgi:application --workers 2 --threads 4 --timeout 60
+     ```
+   - **Instance Type**: Chọn **Free** ($0/month).
+
+4. Bấm mở rộng phần **Advanced**:
+   - **Health Check Path**: Điền `/healthz`.
+   - **Auto-Deploy**: `Yes` (tự động deploy mỗi khi bạn push code lên GitHub).
+
+5. Thêm các biến môi trường (**Environment Variables**) trong tab **Environment**:
+   Bấm **Add Environment Variable** cho từng dòng:
+
+   | Key | Value (Mẫu) | Ghi chú |
+   |---|---|---|
+   | `DEBUG` | `False` | Bắt buộc False ở Production |
+   | `SECRET_KEY` | *(Tự sinh chuỗi ngẫu nhiên dài >= 50 ký tự)* | Khóa bí mật Django |
+   | `ALLOWED_HOSTS` | `*.onrender.com` | Hoặc domain Render cụ thể: `troblox-otp.onrender.com` |
+   | `DATABASE_URL` | `postgresql://postgres.[REF]:[PASS]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require` | Chuỗi kết nối Supabase ở Mục 6 |
+   | `ADMIN_URL_PATH` | `manage-secret-zone/` | Đường dẫn admin Django khó đoán |
+   | `TICK_TOKEN` | `your_secret_tick_token_here_123` | Token để cron-job ping giữ thức |
+   | `FIVESIM_API_KEY` | `eyJhbGciOi...` | API Key lấy từ 5sim.net |
+   | `FIVESIM_COUNTRY` | `usa` | Cố định US |
+   | `FIVESIM_OPERATOR` | `any` | Cố định any |
+   | `FIVESIM_PRODUCT` | `roblox` | Cố định roblox |
+   | `CARD_PARTNER_ID` | `your_card_partner_id` | Partner ID từ nhà cung cấp thẻ |
+   | `CARD_PARTNER_KEY` | `your_card_partner_key` | Partner Key từ nhà cung cấp thẻ |
+   | `CARD_API_BASE` | `https://thesieure.com` | Hoặc URL API nạp thẻ |
+   | `CARD_CALLBACK_URL` | `https://troblox-otp.onrender.com/api/card/callback/` | URL nhận callback thẻ |
+   | `FERNET_KEY` | *(Chạy lệnh `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` để tạo)* | Mã hóa mã thẻ cào |
+
+6. Bấm nút **Create Web Service** (hoặc **Deploy**).
+   Render sẽ tự động cài thư viện, gom static file, chạy migrate database lên Supabase và khởi chạy Gunicorn.
+
+7. Sau khi trang báo **Live**:
+   - Vào tab **Shell** trên Render Dashboard để tạo tài khoản Admin đầu tiên:
+     ```bash
+     python manage.py createsuperuser
+     ```
+     Nhập username, email (tùy chọn) và mật khẩu admin.
+   - Bây giờ bạn có thể đăng nhập vào web theo domain Render: `https://<ten-service>.onrender.com`.
+
+---
+
+### Cách 2: Deploy tự động bằng file `render.yaml` (Blueprint)
+
+Nếu bạn chọn **New +** -> **Blueprint**:
+Render sẽ tự đọc file [render.yaml](render.yaml) đã có sẵn trong repo:
+- **Build Command** tự động điền: `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate`
+- **Start Command** tự động điền: `gunicorn config.wsgi:application --workers 2 --threads 4 --timeout 60`
+- **Health Check Path** tự động điền: `/healthz`
+- Bạn chỉ cần điền các giá trị secret (`DATABASE_URL`, `FIVESIM_API_KEY`,...) vào bảng biến môi trường rồi bấm **Apply**.
 
 ---
 
