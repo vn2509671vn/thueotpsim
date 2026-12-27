@@ -20,6 +20,7 @@ from .services import (
     check_rental_status,
     finish_rental,
     get_availability,
+    get_roblox_countries,
     rent_number,
 )
 
@@ -86,17 +87,24 @@ def rent_view(request):
             messages.error(request, "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.")
             return redirect("rental:rent")
 
+        mode = request.POST.get("mode", "smart")
+        country = request.POST.get("country", "")
+
         try:
-            rental = rent_number(request.user)
+            rental = rent_number(request.user, mode=mode, country=country)
         except RentalError as exc:
             messages.error(request, str(exc))
             return redirect("rental:rent")
 
-        messages.success(request, f"Thuê số {rental.phone} thành công! Đang chờ mã OTP.")
+        messages.success(
+            request,
+            f"Thuê số {rental.display_phone or rental.phone} ({rental.country_display}) thành công! Đang chờ mã OTP.",
+        )
         return redirect("rental:detail", pk=rental.pk)
 
     rent_price_vnd = get_int_setting("rent_price_vnd", 30000)
     maintenance_mode = get_bool_setting("maintenance_mode", False)
+    countries = get_roblox_countries()
     availability = get_availability()
     active_rentals = PhoneRental.objects.filter(
         user=request.user,
@@ -109,6 +117,7 @@ def rent_view(request):
         {
             "rent_price_vnd": rent_price_vnd,
             "maintenance_mode": maintenance_mode,
+            "countries": countries,
             "availability": availability,
             "active_rentals": active_rentals,
             "max_pending": MAX_PENDING_RENTALS,
@@ -204,6 +213,8 @@ def api_rental_status_view(request, pk: int):
         {
             "status": rental.status,
             "status_display": status_display,
+            "country": rental.country,
+            "country_display": rental.country_display,
             "phone": rental.phone,
             "display_phone": rental.display_phone,
             "sms_code": rental.sms_code,

@@ -10,7 +10,14 @@ from django.utils import timezone
 from core.models import set_setting
 from providers.fivesim import ProviderError
 from rental.models import PhoneRental
-from rental.services import MAX_PENDING_RENTALS, RentalError, cancel_rental, rent_number, sync_pending_rentals
+from rental.services import (
+    MAX_PENDING_RENTALS,
+    RentalError,
+    cancel_rental,
+    get_roblox_countries,
+    rent_number,
+    sync_pending_rentals,
+)
 from wallet.models import Transaction
 from wallet.services import apply as wallet_apply
 
@@ -280,6 +287,21 @@ class RentalTests(TestCase):
         r4 = PhoneRental(phone="", country="usa")
         self.assertEqual(r4.display_phone, "")
 
+        r5 = PhoneRental(phone="+447911123456", country="england")
+        self.assertEqual(r5.display_phone, "+447911123456")
+
+        r6 = PhoneRental(phone="+14165550123", country="canada")
+        self.assertEqual(r6.display_phone, "4165550123")
+
+        r7 = PhoneRental(phone="+12345678901", country="england")
+        self.assertEqual(r7.display_phone, "+12345678901")
+
+    def test_country_display_property(self):
+        self.assertEqual(PhoneRental(country="usa").country_display, "Mỹ (+1)")
+        self.assertEqual(PhoneRental(country="england").country_display, "Anh (+44)")
+        self.assertEqual(PhoneRental(country="czech").country_display, "Séc (+420)")
+        self.assertEqual(PhoneRental(country="narnia").country_display, "Narnia")
+
     def test_check_rental_status_recovers_received_without_code(self):
         rental = PhoneRental.objects.create(
             user=self.user_a,
@@ -406,3 +428,174 @@ class RentalTests(TestCase):
         self.assertEqual(updated.sms_code, "987123")
         self.assertEqual(updated.status, PhoneRental.Status.RECEIVED)
         mock_client.finish.assert_called_once_with(777999)
+
+    def test_get_roblox_countries_parsing_and_sorting(self):
+        set_setting("max_cost_rub", "1.0")
+        mock_client = MagicMock()
+        mock_client.get_prices.return_value = {
+            "roblox": {
+                "czech": {
+                    "virtual58": {"count": 735, "cost": 0.1, "rate": 77.08},
+                },
+                "usa": {
+                    "virtual63": {"count": 2043, "cost": 0.0918, "rate": 96.91},
+                },
+                "england": {
+                    "virtual59": {"count": 49865, "cost": 0.0756, "rate": 90.55},
+                    "virtual99": {"count": 0, "cost": 0.05, "rate": 99.0},
+                },
+                "expensive": {
+                    "virtual1": {"count": 100, "cost": 5.0, "rate": 99.9},
+                },
+            }
+        }
+        with patch("rental.services.FiveSimClient", return_value=mock_client):
+            countries = get_roblox_countries()
+
+        self.assertEqual([c["slug"] for c in countries], ["usa", "england", "czech"])
+        self.assertEqual(countries[0]["name"], "Mỹ (+1)")
+        self.assertEqual(countries[0]["best_operator"], "virtual63")
+        self.assertEqual(countries[1]["name"], "Anh (+44)")
+        self.assertEqual(countries[1]["count"], 49865)
+        mock_client.get_prices.assert_called_once_with(country=None, product="roblox")
+
+    def test_rent_number_smart_fallback_on_no_free_phones(self):
+        wallet_apply(self.user_a, 50000, Transaction.Type.TOPUP_MANUAL, note="Seed")
+        expires_str = (timezone.now() + timedelta(minutes=15)).isoformat()
+
+        mock_client = MagicMock()
+        mock_client.get_prices.return_value = {
+            "roblox": {
+                "usa": {"virtual63": {"count": 10, "cost": 0.09, "rate": 96.0}},
+                "england": {"virtual59": {"count": 500, "cost": 0.07, "rate": 90.0}},
+            }
+        }
+        mock_client.buy.side_effect = [
+            ProviderError("5sim trả về lỗi HTTP 400: no free phones"),
+            {
+                "id": 222333,
+                "phone": "+447911123456",
+                "country": "england",
+                "operator": "virtual59",
+                "price": 0.07,
+                "expires": expires_str,
+                "status": "PENDING",
+            },
+        ]
+
+        with patch("rental.services.FiveSimClient", return_value=mock_client):
+            rental = rent_number(self.user_a, mode="smart")
+
+        self.assertEqual(mock_client.buy.call_count, 2)
+        self.assertEqual(rental.country, "england")
+        self.assertEqual(rental.operator, "virtual59")
+        self.assertEqual(rental.phone, "+447911123456")
+        self.assertEqual(rental.display_phone, "+447911123456")
+        self.assertEqual(rental.price_charged, 30000)
+        self.user_a.refresh_from_db()
+        self.assertEqual(self.user_a.balance, 20000)
+
+    def test_rent_number_smart_does_not_retry_on_balance_error(self):
+        wallet_apply(self.user_a, 50000, Transaction.Type.TOPUP_MANUAL, note="Seed")
+        mock_client = MagicMock()
+        mock_client.get_prices.return_value = {
+            "roblox": {
+                "usa": {"virtual63": {"count": 10, "cost": 0.09, "rate": 96.0}},
+                "england": {"virtual59": {"count": 500, "cost": 0.07, "rate": 90.0}},
+            }
+        }
+        mock_client.buy.side_effect = ProviderError("5sim trả về lỗi HTTP 400: not enough user balance")
+
+        with patch("rental.services.FiveSimClient", return_value=mock_client):
+            with self.assertRaises(RentalError):
+                rent_number(self.user_a, mode="smart")
+
+        self.assertEqual(mock_client.buy.call_count, 1)
+        self.user_a.refresh_from_db()
+        self.assertEqual(self.user_a.balance, 50000)
+
+    def test_rent_number_manual_country_success_and_invalid_country(self):
+        wallet_apply(self.user_a, 50000, Transaction.Type.TOPUP_MANUAL, note="Seed")
+        expires_str = (timezone.now() + timedelta(minutes=15)).isoformat()
+
+        mock_client = MagicMock()
+        mock_client.get_prices.return_value = {
+            "roblox": {
+                "usa": {"virtual63": {"count": 10, "cost": 0.09, "rate": 96.0}},
+                "england": {"virtual59": {"count": 500, "cost": 0.07, "rate": 90.0}},
+            }
+        }
+        mock_client.buy.return_value = {
+            "id": 333444,
+            "phone": "+447911123456",
+            "country": "england",
+            "operator": "virtual59",
+            "price": 0.07,
+            "expires": expires_str,
+            "status": "PENDING",
+        }
+
+        with patch("rental.services.FiveSimClient", return_value=mock_client):
+            with self.assertRaises(RentalError):
+                rent_number(self.user_a, mode="manual", country="france")
+            mock_client.buy.assert_not_called()
+
+            rental = rent_number(self.user_a, mode="manual", country="england")
+
+        mock_client.buy.assert_called_once_with("england", "virtual59", "roblox")
+        self.assertEqual(rental.country, "england")
+        self.assertEqual(rental.display_phone, "+447911123456")
+
+    def test_detail_view_non_us_shows_country_hint(self):
+        rental = PhoneRental.objects.create(
+            user=self.user_a,
+            provider_order_id=555777,
+            country="england",
+            phone="+447911123456",
+            price_charged=30000,
+            status=PhoneRental.Status.PENDING,
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        mock_client = MagicMock()
+        mock_client.check.return_value = {"id": 555777, "status": "PENDING"}
+        self.client.force_login(self.user_a)
+        with patch("rental.services.FiveSimClient", return_value=mock_client):
+            resp = self.client.get(reverse("rental:detail", args=[rental.pk]))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "+447911123456")
+        self.assertContains(resp, "Chọn quốc gia Anh (+44) trên Roblox khi nhập số")
+
+    def test_rent_view_get_and_post_manual_country(self):
+        wallet_apply(self.user_a, 50000, Transaction.Type.TOPUP_MANUAL, note="Seed")
+        expires_str = (timezone.now() + timedelta(minutes=15)).isoformat()
+        mock_client = MagicMock()
+        mock_client.get_prices.return_value = {
+            "roblox": {
+                "england": {"virtual59": {"count": 500, "cost": 0.07, "rate": 90.0}},
+            }
+        }
+        mock_client.buy.return_value = {
+            "id": 444555,
+            "phone": "+447911123456",
+            "country": "england",
+            "operator": "virtual59",
+            "price": 0.07,
+            "expires": expires_str,
+            "status": "PENDING",
+        }
+
+        self.client.force_login(self.user_a)
+        with patch("rental.services.FiveSimClient", return_value=mock_client):
+            get_resp = self.client.get(reverse("rental:rent"))
+            self.assertEqual(get_resp.status_code, 200)
+            self.assertContains(get_resp, "Smart Buy")
+            self.assertContains(get_resp, "Anh (+44)")
+
+            post_resp = self.client.post(
+                reverse("rental:rent"),
+                {"mode": "manual", "country": "england"},
+            )
+        self.assertEqual(post_resp.status_code, 302)
+        rental = PhoneRental.objects.get(user=self.user_a)
+        self.assertEqual(rental.country, "england")

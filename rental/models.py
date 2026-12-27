@@ -1,6 +1,62 @@
 from django.conf import settings
 from django.db import models
 
+COUNTRY_DISPLAY_MAP: dict[str, str] = {
+    "usa": "Mỹ (+1)",
+    "us": "Mỹ (+1)",
+    "england": "Anh (+44)",
+    "uk": "Anh (+44)",
+    "czech": "Séc (+420)",
+    "spain": "Tây Ban Nha (+34)",
+    "indonesia": "Indonesia (+62)",
+    "germany": "Đức (+49)",
+    "malaysia": "Malaysia (+60)",
+    "netherlands": "Hà Lan (+31)",
+    "argentina": "Argentina (+54)",
+    "austria": "Áo (+43)",
+    "georgia": "Georgia (+995)",
+    "philippines": "Philippines (+63)",
+    "kazakhstan": "Kazakhstan (+7)",
+    "canada": "Canada (+1)",
+    "brazil": "Brazil (+55)",
+    "poland": "Ba Lan (+48)",
+    "vietnam": "Việt Nam (+84)",
+    "thailand": "Thái Lan (+66)",
+    "russia": "Nga (+7)",
+    "france": "Pháp (+33)",
+    "italy": "Ý (+39)",
+    "india": "Ấn Độ (+91)",
+    "australia": "Úc (+61)",
+    "japan": "Nhật Bản (+81)",
+    "korea": "Hàn Quốc (+82)",
+    "singapore": "Singapore (+65)",
+    "taiwan": "Đài Loan (+886)",
+    "hongkong": "Hồng Kông (+852)",
+    "mexico": "Mexico (+52)",
+    "colombia": "Colombia (+57)",
+    "chile": "Chile (+56)",
+    "peru": "Peru (+51)",
+    "ukraine": "Ukraine (+380)",
+    "romania": "Romania (+40)",
+    "portugal": "Bồ Đào Nha (+351)",
+    "sweden": "Thụy Điển (+46)",
+    "norway": "Na Uy (+47)",
+    "denmark": "Đan Mạch (+45)",
+    "finland": "Phần Lan (+358)",
+    "switzerland": "Thụy Sĩ (+41)",
+    "belgium": "Bỉ (+32)",
+    "ireland": "Ireland (+353)",
+    "turkey": "Thổ Nhĩ Kỳ (+90)",
+}
+
+
+def get_country_display(country_slug: str | None) -> str:
+    """Return Vietnamese country name + dial code for a 5sim country slug."""
+    slug = (country_slug or "").strip()
+    if not slug:
+        return ""
+    return COUNTRY_DISPLAY_MAP.get(slug.lower(), slug.title())
+
 
 class PhoneRental(models.Model):
     class Status(models.TextChoices):
@@ -60,21 +116,25 @@ class PhoneRental(models.Model):
         ]
 
     @property
+    def country_display(self) -> str:
+        """Return Vietnamese name + dial code for the rental's country."""
+        return get_country_display(self.country)
+
+    @property
     def display_phone(self) -> str:
         """
-        Strip country code (+1 / 1) for US numbers for cleaner UX with Roblox.
-        e.g. +12193421435 -> 2193421435
+        Strip country code (+1 / 1) only for US/Canada numbers for cleaner UX with Roblox.
+        For all other countries, return the full international number with country code.
         """
         if not self.phone:
             return ""
         raw = str(self.phone).strip()
-        is_us = (self.country or "").lower() in ("usa", "us")
-        if raw.startswith("+1"):
-            return raw[2:].strip()
-        if is_us and raw.startswith("1") and len(raw) == 11:
-            return raw[1:]
-        if raw.startswith("1") and len(raw) == 11:
-            return raw[1:]
+        is_nanp = (self.country or "").lower() in ("usa", "us", "canada")
+        if is_nanp:
+            if raw.startswith("+1"):
+                return raw[2:].strip()
+            if raw.startswith("1") and len(raw) in (11, 12):
+                return raw[1:]
         return raw
 
     def __str__(self) -> str:

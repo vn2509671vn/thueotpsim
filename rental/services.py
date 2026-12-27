@@ -15,7 +15,7 @@ from providers.fivesim import FiveSimClient, ProviderError
 from wallet.models import Transaction
 from wallet.services import InsufficientBalanceError, apply as wallet_apply
 
-from .models import PhoneRental
+from .models import PhoneRental, get_country_display
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -85,71 +85,164 @@ def _extract_sms(data_or_sms_list) -> tuple[str, str]:
     return code[:32], joined_text
 
 
-def get_availability() -> dict:
+def _get_max_cost_limit() -> Decimal:
+    raw_max_cost = get_setting("max_cost_rub", "0")
+    try:
+        return Decimal(str(raw_max_cost or "0"))
+    except InvalidOperation:
+        return Decimal("0")
+
+
+def get_roblox_countries() -> list[dict]:
     """
-    Fetch and cache 5sim availability & cost for configured country/product for 30s.
-    Returns {count, min_cost_rub, max_cost_rub, available, error}.
+    Fetch and cache 5sim availability & rates across all countries for Roblox (30s).
+    Returns a sorted list of country dicts with count > 0 (respecting max_cost_rub if > 0):
+    [{slug, name, count, min_cost_rub, max_rate, best_operator, operators}, ...]
     """
-    country, operator, product = _fivesim_config()
-    cache_key = f"fivesim_availability:{country}:{operator}:{product}"
+    _, _, product = _fivesim_config()
+    max_cost_limit = _get_max_cost_limit()
+    cache_key = f"fivesim_roblox_countries:{product}:{max_cost_limit}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
     try:
-        raw = FiveSimClient().get_prices(country, product)
+        raw = FiveSimClient().get_prices(country=None, product=product)
     except ProviderError as exc:
-        return {
-            "count": 0,
-            "min_cost_rub": None,
-            "max_cost_rub": None,
-            "available": False,
-            "error": str(exc),
-        }
+        logger.warning("5sim get_prices failed: %s", exc)
+        return []
 
-    country_data = raw.get(country) if isinstance(raw, dict) else None
-    product_data = country_data.get(product) if isinstance(country_data, dict) else None
+    if not isinstance(raw, dict):
+        return []
 
-    total_count = 0
-    costs: list[Decimal] = []
+    if product in raw and isinstance(raw[product], dict):
+        countries_map = raw[product]
+    else:
+        countries_map = raw
 
-    if isinstance(product_data, dict):
-        if operator != "any" and isinstance(product_data.get(operator), dict):
-            entries = [product_data[operator]]
+    countries: list[dict] = []
+    for country_slug, country_val in countries_map.items():
+        if not isinstance(country_val, dict):
+            continue
+
+        if product in country_val and isinstance(country_val[product], dict):
+            operators_map = country_val[product]
         else:
-            entries = [v for v in product_data.values() if isinstance(v, dict)]
+            operators_map = country_val
 
-        for info in entries:
+        operators: list[dict] = []
+        for op_name, info in operators_map.items():
+            if not isinstance(info, dict):
+                continue
             try:
                 cnt = int(info.get("count") or 0)
             except (TypeError, ValueError):
                 cnt = 0
-            if cnt > 0:
-                total_count += cnt
-                raw_cost = info.get("cost")
-                if raw_cost is not None:
-                    try:
-                        costs.append(Decimal(str(raw_cost)))
-                    except InvalidOperation:
-                        pass
+            if cnt <= 0:
+                continue
 
-    min_cost = min(costs) if costs else None
-    max_cost = max(costs) if costs else None
-    result = {
+            cost: Decimal | None = None
+            raw_cost = info.get("cost")
+            if raw_cost is not None:
+                try:
+                    cost = Decimal(str(raw_cost))
+                except InvalidOperation:
+                    cost = None
+
+            if max_cost_limit > 0 and (cost is None or cost > max_cost_limit):
+                continue
+
+            rate = 0.0
+            raw_rate = info.get("rate")
+            if raw_rate is not None:
+                try:
+                    rate = float(raw_rate)
+                except (TypeError, ValueError):
+                    rate = 0.0
+
+            operators.append(
+                {
+                    "operator": str(op_name),
+                    "cost": cost,
+                    "count": cnt,
+                    "rate": rate,
+                }
+            )
+
+        if not operators:
+            continue
+
+        operators.sort(
+            key=lambda op: (
+                -(op["rate"] or 0.0),
+                op["cost"] if op["cost"] is not None else Decimal("999999"),
+                -op["count"],
+            )
+        )
+        total_count = sum(op["count"] for op in operators)
+        costs = [op["cost"] for op in operators if op["cost"] is not None]
+        min_cost = min(costs) if costs else None
+        max_rate = max((op["rate"] or 0.0) for op in operators)
+
+        countries.append(
+            {
+                "slug": str(country_slug),
+                "name": get_country_display(str(country_slug)),
+                "count": total_count,
+                "min_cost_rub": min_cost,
+                "max_rate": max_rate,
+                "best_operator": operators[0]["operator"],
+                "operators": operators,
+            }
+        )
+
+    countries.sort(
+        key=lambda c: (
+            -(c["max_rate"] or 0.0),
+            c["min_cost_rub"] if c["min_cost_rub"] is not None else Decimal("999999"),
+            -c["count"],
+        )
+    )
+    cache.set(cache_key, countries, timeout=30)
+    return countries
+
+
+def get_availability() -> dict:
+    """
+    Summarize 5sim availability & cost across all available countries for Roblox.
+    Returns {count, min_cost_rub, max_cost_rub, available, error}.
+    """
+    countries = get_roblox_countries()
+    total_count = sum(c["count"] for c in countries)
+    costs = [c["min_cost_rub"] for c in countries if c["min_cost_rub"] is not None]
+    return {
         "count": total_count,
-        "min_cost_rub": min_cost,
-        "max_cost_rub": max_cost,
+        "min_cost_rub": min(costs) if costs else None,
+        "max_cost_rub": max(costs) if costs else None,
         "available": total_count > 0,
         "error": "",
     }
-    cache.set(cache_key, result, timeout=30)
-    return result
 
 
-def rent_number(user) -> PhoneRental:
+NON_RETRYABLE_PROVIDER_ERRORS = (
+    "not enough user balance",
+    "unauthorized",
+    "http 401",
+    "http 403",
+    "chưa cấu hình fivesim_api_key",
+)
+
+
+def _is_non_retryable_error(exc: ProviderError) -> bool:
+    msg = str(exc).lower()
+    return any(token in msg for token in NON_RETRYABLE_PROVIDER_ERRORS)
+
+
+def rent_number(user, mode: str = "smart", country: str | None = None) -> PhoneRental:
     """
     Validate balance/limits, deduct balance atomically BEFORE calling 5sim,
-    then buy number from 5sim (refunding automatically on failure).
+    then buy number from 5sim (with Smart Buy fallback or Manual country selection,
+    refunding automatically on failure).
     """
     if user.is_locked:
         raise RentalError("Tài khoản của bạn đang bị khóa, không thể thuê số.")
@@ -175,21 +268,43 @@ def rent_number(user) -> PhoneRental:
             f"Số dư không đủ (cần {price:,}đ, hiện có {user.balance:,}đ). Vui lòng nạp thêm thẻ."
         )
 
-    availability = get_availability()
-    if not availability.get("available"):
-        raise RentalError("Hiện tại đã hết số khả dụng trên hệ thống. Vui lòng thử lại sau ít phút.")
+    normalized_mode = (mode or "smart").strip().lower()
+    if normalized_mode not in ("smart", "manual"):
+        raise RentalError("Chế độ thuê số không hợp lệ.")
 
-    raw_max_cost = get_setting("max_cost_rub", "0")
-    try:
-        max_cost_limit = Decimal(str(raw_max_cost or "0"))
-    except InvalidOperation:
-        max_cost_limit = Decimal("0")
+    countries = get_roblox_countries()
+    candidates: list[tuple[str, str]] = []
 
-    min_cost_rub = availability.get("min_cost_rub")
-    if max_cost_limit > 0 and min_cost_rub is not None and min_cost_rub > max_cost_limit:
-        raise RentalError("Giá số từ nhà cung cấp đang cao hơn ngưỡng cho phép. Vui lòng thử lại sau.")
+    if normalized_mode == "manual":
+        chosen_slug = (country or "").strip().lower()
+        if not chosen_slug:
+            raise RentalError("Vui lòng chọn quốc gia muốn thuê số.")
+        matched = next((c for c in countries if c["slug"].lower() == chosen_slug), None)
+        if matched is None:
+            raise RentalError(
+                "Quốc gia bạn chọn hiện đã hết số hoặc vượt ngưỡng giá cho phép. Vui lòng chọn quốc gia khác."
+            )
+        candidates = [(matched["slug"], op["operator"]) for op in matched["operators"][:3]]
+    else:
+        if not countries:
+            raise RentalError("Hiện tại đã hết số khả dụng trên hệ thống. Vui lòng thử lại sau ít phút.")
+        all_ops: list[tuple[str, str, float, Decimal, int]] = []
+        for c in countries:
+            for op in c["operators"]:
+                all_ops.append(
+                    (
+                        c["slug"],
+                        op["operator"],
+                        op["rate"] or 0.0,
+                        op["cost"] if op["cost"] is not None else Decimal("999999"),
+                        op["count"],
+                    )
+                )
+        all_ops.sort(key=lambda item: (-item[2], item[3], -item[4]))
+        candidates = [(item[0], item[1]) for item in all_ops[:5]]
 
-    country, operator, product = _fivesim_config()
+    _, _, product = _fivesim_config()
+    initial_country, initial_operator = candidates[0]
 
     # Step 2: Short atomic DB transaction to lock user, deduct balance, create PENDING rental
     with transaction.atomic():
@@ -209,8 +324,8 @@ def rent_number(user) -> PhoneRental:
         rental = PhoneRental.objects.create(
             user=locked_user,
             service=product,
-            country=country,
-            operator=operator,
+            country=initial_country,
+            operator=initial_operator,
             phone="",
             price_charged=price,
             status=PhoneRental.Status.PENDING,
@@ -223,24 +338,46 @@ def rent_number(user) -> PhoneRental:
                 Transaction.Type.RENT_PHONE,
                 ref_type="PhoneRental",
                 ref_id=str(rental.id),
-                note=f"Thuê số {country}/{product} (#{rental.id})",
+                note=f"Thuê số {initial_country}/{product} (#{rental.id})",
             )
         except InsufficientBalanceError as exc:
             raise RentalError(str(exc)) from exc
 
         user.balance = locked_user.balance
 
-    # Step 3: Call 5sim outside transaction
-    try:
-        order_data = FiveSimClient().buy(country, operator, product)
-    except ProviderError as exc:
-        logger.error("5sim buy failed for user %s: %s", user.username, str(exc))
+    # Step 3: Call 5sim outside transaction (with candidate fallback)
+    client = FiveSimClient()
+    order_data = None
+    last_exc: ProviderError | None = None
+    chosen_country = initial_country
+    chosen_operator = initial_operator
+
+    for cand_country, cand_operator in candidates:
+        try:
+            order_data = client.buy(cand_country, cand_operator, product)
+            chosen_country = cand_country
+            chosen_operator = cand_operator
+            break
+        except ProviderError as exc:
+            last_exc = exc
+            logger.warning(
+                "5sim buy attempt failed (%s/%s) for user %s: %s",
+                cand_country,
+                cand_operator,
+                user.username,
+                str(exc),
+            )
+            if _is_non_retryable_error(exc):
+                break
+
+    if order_data is None:
+        logger.error("5sim buy failed for user %s: %s", user.username, str(last_exc))
         refund_rental(rental.id, PhoneRental.Status.FAILED)
         if getattr(user, "is_staff", False):
-            msg = f"Không thể thuê số từ nhà cung cấp: {exc}. Số tiền đã được hoàn lại vào ví."
+            msg = f"Không thể thuê số từ nhà cung cấp: {last_exc}. Số tiền đã được hoàn lại vào ví."
         else:
             msg = "Không thể thuê số từ nhà cung cấp lúc này. Số tiền đã được hoàn lại vào ví của bạn."
-        raise RentalError(msg) from exc
+        raise RentalError(msg) from last_exc
 
     # Step 4: Save provider details
     raw_cost = order_data.get("price")
@@ -251,11 +388,25 @@ def rent_number(user) -> PhoneRental:
         except InvalidOperation:
             cost_rub = None
 
+    actual_country = str(order_data.get("country") or chosen_country).strip().lower()
+    actual_operator = str(order_data.get("operator") or chosen_operator).strip()
+
+    rental.country = actual_country
+    rental.operator = actual_operator
     rental.provider_order_id = order_data.get("id")
     rental.phone = str(order_data.get("phone") or "").strip()
     rental.cost_rub = cost_rub
     rental.expires_at = _parse_expires(order_data.get("expires"))
-    rental.save(update_fields=["provider_order_id", "phone", "cost_rub", "expires_at"])
+    rental.save(
+        update_fields=[
+            "country",
+            "operator",
+            "provider_order_id",
+            "phone",
+            "cost_rub",
+            "expires_at",
+        ]
+    )
 
     return rental
 

@@ -21,7 +21,7 @@
             <div>
                 <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Đơn thuê số #{{ rental.pk }}</span>
                 <h1 class="text-xl font-bold text-slate-900 mt-0.5">
-                    {{ rental.country|upper }} &bull; {{ rental.service|title }}
+                    {{ rental.country_display }} &bull; {{ rental.service|title }}
                 </h1>
             </div>
             <span id="status-badge"
@@ -42,9 +42,21 @@
             <div>
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-medium text-slate-500">Số điện thoại của bạn</span>
-                    <span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-700/10">
-                        (Mã quốc gia Mỹ +1 đã được chọn sẵn trên Roblox)
-                    </span>
+                    {% with c_lower=rental.country|lower %}
+                        {% if c_lower == "usa" or c_lower == "us" %}
+                            <span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-700/10">
+                                (Mã quốc gia Mỹ +1 đã được chọn sẵn trên Roblox)
+                            </span>
+                        {% elif c_lower == "canada" %}
+                            <span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-700/10">
+                                (Mã quốc gia +1 đã được chọn sẵn trên Roblox)
+                            </span>
+                        {% else %}
+                            <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-700/15">
+                                (Chọn quốc gia {{ rental.country_display }} trên Roblox khi nhập số)
+                            </span>
+                        {% endif %}
+                    {% endwith %}
                 </div>
                 <div id="phone-number" class="mt-1 text-2xl sm:text-3xl font-mono font-bold text-slate-900 tracking-wide">
                     {{ rental.display_phone|default:"Đang cập nhật..." }}

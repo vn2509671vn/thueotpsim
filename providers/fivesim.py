@@ -86,14 +86,21 @@ class FiveSimClient:
         text = (response.text or "").strip()
         return text[:200] if text else ""
 
-    def get_prices(self, country: str, product: str) -> dict[str, Any]:
+    def get_prices(self, country: str | None = None, product: str = "roblox") -> dict[str, Any]:
         """Fetch public price & availability data via /guest/prices."""
+        params: dict[str, Any] = {"product": product}
+        if country:
+            params["country"] = country
         return self._request(
             "GET",
             "/guest/prices",
-            params={"country": country, "product": product},
+            params=params,
             authenticated=False,
         )
+
+    def get_product_prices(self, product: str = "roblox") -> dict[str, Any]:
+        """Fetch public price & availability data across all countries for a product."""
+        return self.get_prices(country=None, product=product)
 
     def profile(self) -> dict[str, Any]:
         """Fetch authenticated 5sim account profile & balance."""

@@ -36,7 +36,7 @@
                         <tr class="hover:bg-slate-50/70">
                             <td class="px-4 py-3 font-medium text-slate-900">#{{ item.pk }}</td>
                             <td class="px-4 py-3 font-mono text-slate-800">{{ item.display_phone|default:"-" }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ item.country|upper }} / {{ item.service|title }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ item.country_display }} / {{ item.service|title }}</td>
                             <td class="px-4 py-3 font-mono font-bold text-emerald-700">{{ item.sms_code|default:"-" }}</td>
                             <td class="px-4 py-3 text-slate-700">{{ item.price_charged|vnd }}</td>
                             <td class="px-4 py-3">
